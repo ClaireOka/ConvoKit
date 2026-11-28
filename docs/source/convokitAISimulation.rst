@@ -133,6 +133,31 @@ To run on your own ConvoArena deployment instead, create an API key in its web i
 
     corpus = simulate(sim_yaml="simulation.yaml", project_id="my-convoarena", dl_api_key="dlb_live_...")
 
+Analyzing a simulation
+----------------------
+
+A simulation returns an ordinary ConvoKit corpus, so any ConvoKit tool can analyze it. These demos
+show two analyses:
+
+* `Speaker engagement <https://github.com/CornellNLP/ConvoKit/blob/master/convokit/genai/example/speaker_engagement_demo.ipynb>`_:
+  uses ``LLMPromptTransformer`` to rate how engaged each participant was, checks the ratings against
+  how much each participant wrote, and compares engagement across pairings (for example, with and
+  without a mediator).
+* `Human vs. AI conversation dynamics <https://github.com/CornellNLP/ConvoKit/blob/master/convokit/convo_similarity/examples/human_vs_ai_condyns.ipynb>`_:
+  uses SCD and ConDynS to compare how AI conversations unfold with how human conversations on the
+  same task unfold.
+
+To run them on your own simulation, save the corpus:
+
+.. code-block:: python
+
+    corpus.dump("my_simulation_corpus", base_path=".")
+
+Then set ``CORPUS_PATH`` (engagement demo) or ``AI_CORPUS_PATH`` (dynamics demo) at the top of the
+notebook to ``"my_simulation_corpus"``. Without your own corpus, both demos run on the
+:doc:`LLM Facilitation corpus <llm-facilitation>`, and the dynamics demo simulates AI groups that
+get the same task and information as the human groups.
+
 API reference
 -------------
 
