@@ -184,6 +184,8 @@ def load_simulation_config(sim_yaml: str | Path | dict) -> dict:
     :return: the simulation config
     :raises ValueError: if ``sim_yaml`` is None, or the config is not a mapping or defines no
         pairings
+    :raises FileNotFoundError: if ``sim_yaml`` is a string that is neither an existing file nor
+        YAML text describing a mapping
     """
     if sim_yaml is None:
         raise ValueError("sim_yaml is required: a path to the simulation YAML, its text, or a dict")
@@ -193,6 +195,11 @@ def load_simulation_config(sim_yaml: str | Path | dict) -> dict:
         config = yaml.safe_load(Path(sim_yaml).read_text(encoding="utf-8"))
     else:
         config = yaml.safe_load(sim_yaml)
+        if isinstance(config, str) or config is None:
+            # a single line that isn't a mapping: most likely a path to a file that doesn't exist
+            raise FileNotFoundError(
+                f"simulation YAML file not found: {sim_yaml!r} (resolved from {os.getcwd()})"
+            )
     if not isinstance(config, dict) or not config.get("pairings"):
         raise ValueError("the simulation YAML must define at least one pairing")
     return config
