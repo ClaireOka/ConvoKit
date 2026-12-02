@@ -12,14 +12,6 @@ with ``traustsim.Simulation.save``. The conversion works as follows:
   participant's PrivateAssistant: the advice before drafting (with an empty ``draft``) and the
   feedback on a draft (with that ``draft``). Each Support is also attached to the Utterance it
   replies to (the last chat message before the participant's turn).
-
-Example::
-
-    from pathlib import Path
-    from convokit.simulation import traust_to_corpus
-
-    # the run files kept by simulate(..., out_dir="sim_runs") or run_traust_sim(..., out_dir="sim_runs")
-    corpus = traust_to_corpus(sorted(Path("sim_runs").glob("*.json")))
 """
 
 from __future__ import annotations
@@ -285,6 +277,14 @@ def traust_to_corpus(
     ``"stalled"``, ...), and whether it ``completed`` (ended by the utterance limit or because
     every agent was ready to end). Its ai_meta has the speaker aliases and the conversation's
     PrivateAssistants.
+
+    Example::
+
+        from pathlib import Path
+        from convokit.simulation import traust_to_corpus
+
+        # the run files kept by simulate(..., out_dir="sim_runs") or run_traust_sim(..., out_dir="sim_runs")
+        corpus = traust_to_corpus(sorted(Path("sim_runs").glob("*.json")))
 
     :param runs: a run (the dict saved by ``traustsim.Simulation.save``, or the path to its JSON
         file), or an iterable of them

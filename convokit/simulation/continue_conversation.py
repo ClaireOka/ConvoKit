@@ -17,15 +17,6 @@ simulation. :func:`conversation_to_sim_yaml` turns it into a simulation YAML:
 
 :func:`continue_conversation` runs it and returns a Corpus with the original messages followed
 by the generated ones.
-
-Example::
-
-    from convokit import Corpus, download
-    from convokit.simulation import simulate
-
-    corpus = Corpus(filename=download("habermas-machine-corpus"))
-    convo = corpus.random_conversation()
-    continued = simulate(gemini_api_key="...", conversation=convo, num_utterances=5)
 """
 
 from __future__ import annotations
@@ -404,6 +395,16 @@ def continue_conversation(
     wait_timeout: float | None = None,
 ) -> Corpus:
     """Generate ``num_utterances`` more messages for ``conversation`` with traust-sim.
+
+    Example::
+
+        from convokit import Corpus, download
+        from convokit.simulation import continue_conversation
+
+        corpus = Corpus(filename=download("habermas-machine-corpus"))
+        convo = corpus.random_conversation()
+        continued = continue_conversation(convo, gemini_api_key="...", num_utterances=5)
+        # the same as simulate(gemini_api_key="...", conversation=convo, num_utterances=5)
 
     :param conversation: the conversation to continue (from any ConvoKit corpus)
     :param gemini_api_key: Gemini API key; defaults to the ``GEMINI_API_KEY`` environment

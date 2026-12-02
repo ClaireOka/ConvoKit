@@ -9,14 +9,6 @@ reads back one JSON file per conversation (``traustsim.Simulation.to_dict``), wh
 
 As with :class:`convokit.simulation.dl_container.BackendContainer`, Docker is used when a Docker
 daemon is available, then Podman, then (on Linux only, e.g. Google Colab) udocker.
-
-Example::
-
-    from convokit.simulation import load_simulation_config, run_traust_sim, traust_to_corpus
-
-    config = load_simulation_config("simulation.yaml")
-    runs = run_traust_sim(config, gemini_api_key="...")
-    corpus = traust_to_corpus(runs)
 """
 
 from __future__ import annotations
@@ -222,6 +214,14 @@ def run_traust_sim(
 
     Each pairing runs once per combination of block descriptions, ``runs`` times each (run ``i``
     has seed ``seed + i``). Progress is printed as conversations finish.
+
+    Example::
+
+        from convokit.simulation import load_simulation_config, run_traust_sim, traust_to_corpus
+
+        config = load_simulation_config("simulation.yaml")
+        runs = run_traust_sim(config, gemini_api_key="...")
+        corpus = traust_to_corpus(runs)
 
     :param config: the parsed simulation YAML (see
         :func:`convokit.simulation.create_simulation.load_simulation_config`)
