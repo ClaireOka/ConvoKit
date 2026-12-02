@@ -1,7 +1,8 @@
 """Run the agent conversations described by a simulation YAML on a ConvoArena backend.
 
-This is the lower-level API behind :func:`convokit.simulation.simulation.simulate`. :func:`create_simulation`
-runs the conversations on a backend that is already running (a local emulator suite via
+This is what :func:`convokit.simulation.simulation.simulate` uses when it is given a
+``project_id`` or ``backend`` (local runs use traust-sim instead, see
+:mod:`convokit.simulation.traust_sim`). :func:`create_simulation` runs the conversations on a backend that is already running (a local emulator suite via
 :class:`convokit.simulation.local_backend.LocalBackend`, or your own ConvoArena deployment via
 :class:`FirebaseBackend`) and returns them as a ConvoKit Corpus.
 
@@ -34,11 +35,12 @@ every cohort of their experiment.
 Requirements:
 
 - A Gemini API key for the agents. Without one, the agents are created but every model call
-  fails, so no messages are sent. :func:`convokit.simulation.simulation.simulate` stores the key in the local
-  backend for you; on your own deployment, save it in the web UI's Settings.
+  fails, so no messages are sent. On your own deployment, save it in the web UI's Settings;
+  on local emulators, :func:`main` stores it in the backend for you.
 - To start the emulators from source (as :func:`main` does), a ConvoArena checkout set
-  up as described in :mod:`convokit.simulation.local_backend`. :func:`convokit.simulation.simulation.simulate` uses the backend
-  container instead and needs no checkout.
+  up as described in :mod:`convokit.simulation.local_backend`. To run simulations locally
+  without a checkout, use :func:`convokit.simulation.simulation.simulate`, which runs them with
+  traust-sim.
 
 Running this module as a script runs a simulation on the emulators of a local ConvoArena
 checkout and prints the resulting transcripts (see :func:`main`)::

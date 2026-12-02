@@ -38,48 +38,64 @@ def simulate(
     Pass either ``sim_yaml``, to run the conversations it describes, or ``conversation``, to
     generate ``num_utterances`` more messages for an existing ConvoKit conversation (from any
     corpus). For a conversation, a simulation YAML is built from its transcript and metadata
-    (see :mod:`convokit.simulation.continue_conversation`) and run locally with traust-sim::
-
-        continued = simulate(gemini_api_key="...", conversation=convo, num_utterances=5)
+    (see :mod:`convokit.simulation.continue_conversation`).
 
     By default the simulation runs locally with `traust-sim
     <https://github.com/CornellNLP/traust-sim>`_: its container image (``image``) is run once with
     Docker, Podman or udocker (see :func:`convokit.simulation.traust_sim.run_traust_sim`), it
     simulates every conversation in memory, calling Gemini directly, and exits. No ConvoArena
-    backend is needed. To run on your own ConvoArena deployment instead, pass its Firebase
-    ``project_id`` and a ``dl_api_key``, or a prebuilt ``backend``.
+    backend is needed. To run a ``sim_yaml`` on your own ConvoArena deployment instead, pass its
+    Firebase ``project_id`` and a ``dl_api_key``, or a prebuilt ``backend``. Continuing a
+    conversation only runs locally.
 
-    Example::
+    Examples::
 
+        from convokit import Corpus, download
         from convokit.simulation import simulate
 
+        # run a simulation YAML locally (the key can also come from GEMINI_API_KEY)
         corpus = simulate(gemini_api_key="...", sim_yaml="simulation.yaml")
         corpus.print_summary_stats()
 
+        # check the YAML and your container setup with a scripted model (no Gemini calls)
+        corpus = simulate(sim_yaml="simulation.yaml", fake=True)
+
+        # continue an existing conversation with 5 new messages
+        convo = Corpus(filename=download("habermas-machine-corpus")).random_conversation()
+        continued = simulate(gemini_api_key="...", conversation=convo, num_utterances=5)
+
+        # run on your own ConvoArena deployment (Gemini key saved in its web UI)
+        corpus = simulate(sim_yaml="simulation.yaml", project_id="my-convoarena",
+                          dl_api_key="dlb_live_...")
+
     :param gemini_api_key: Gemini API key the agents use. Defaults to the ``GEMINI_API_KEY``
-        environment variable for local runs. Must not be passed with a deployed backend, which
-        uses the Gemini key saved in its web UI (Settings) by the account that owns the
-        ConvoArena API key.
+        environment variable for local runs; not needed with ``fake=True``. Must not be passed
+        with a deployed backend, which uses the Gemini key saved in its web UI (Settings) by
+        the account that owns the ConvoArena API key.
     :param sim_yaml: the simulation YAML, as a file path, the YAML text, or the
         parsed dict (see :mod:`convokit.simulation.create_simulation` for the format).
-    :param conversation: a ConvoKit Conversation to continue instead of running ``sim_yaml``.
-        The returned Corpus has one Conversation per run: the original utterances followed by
-        the generated ones (see
-        :func:`convokit.simulation.continue_conversation.continue_conversation`). Local only.
-    :param num_utterances: with ``conversation``: how many new messages to generate
-    :param runs: local runs only: how many times to run each pairing and block combination
-        (run ``i`` uses seed ``seed + i``)
-    :param experiments: local runs only: the pairings to run, by pairing ID or 1-based number.
-        Defaults to every pairing that can be simulated.
-    :param seed: local runs only: base random seed (agent names, turn order)
+    :param conversation: a ConvoKit Conversation to continue instead of running ``sim_yaml``
+        (see :func:`convokit.simulation.continue_conversation.continue_conversation`). Local
+        only.
+    :param num_utterances: with ``conversation``: how many new messages to generate (mediator
+        messages count)
+    :param runs: local runs only: how many times to run each pairing and block combination, or,
+        with ``conversation``, how many independent continuations to generate (run ``i`` uses
+        seed ``seed + i``)
+    :param experiments: local ``sim_yaml`` runs only: the pairings to run, by pairing ID or
+        1-based number. Defaults to every pairing that can be simulated (pairings with a human
+        seat or fewer than two agents are skipped with a warning).
+    :param seed: local runs only: base random seed (agent names, block draws, turn order)
     :param time_limit: local runs only: whether to stop each conversation after the YAML's
-        ``max_time`` minutes
+        ``max_time`` minutes (with ``conversation``: after 10 minutes)
     :param fake: local runs only: use traust-sim's scripted fake model instead of Gemini, with
         no API calls (to check a YAML or your container setup)
     :param image: local runs only: the traust-sim image to run
     :param runtime: local runs only: ``"docker"``, ``"podman"`` or ``"udocker"``; by default the
         first that works
     :param out_dir: local runs only: directory to also keep traust-sim's raw run files in
+        (``<out_dir>/<conversation id>.json``; a file from an earlier call with the same name is
+        replaced, see :func:`convokit.simulation.traust_sim.run_traust_sim`)
     :param project_id: Firebase project ID of a deployed ConvoArena to run
         on instead of locally. Requires ``dl_api_key``; cannot be
         combined with ``backend``.
@@ -94,13 +110,18 @@ def simulate(
         at the same time. Lower it if Gemini rate limits cause model calls to fail.
     :param start_interval: deployment only: minimum seconds between the starts of two
         conversations' setup.
-    :return: a Corpus with one Conversation per pairing, block combination and run
-        (see :func:`convokit.simulation.traust_to_corpus.traust_to_corpus`); its
-        ``ai_meta["simulation_config"]`` holds the parsed simulation YAML.
-    :raises ValueError: if ``sim_yaml`` is missing or invalid, or the arguments
-        are inconsistent: both ``project_id`` and ``backend``, ``project_id``
-        without ``dl_api_key``, ``gemini_api_key`` with a deployed backend, or
-        no Gemini key for a local run (unless ``fake``).
+    :return: with ``sim_yaml``, a Corpus with one Conversation per pairing, block combination
+        and run, with IDs like ``<pairing id>-b<n>-r<i>`` (see
+        :func:`convokit.simulation.traust_to_corpus.traust_to_corpus`). With ``conversation``,
+        a Corpus with one Conversation per run (``<conversation id>-cont<run>``): the original
+        utterances (``meta["simulated"] == False``) followed by the generated ones
+        (``meta["simulated"] == True``). Either way, ``corpus.ai_meta["simulation_config"]``
+        holds the simulation YAML that was run.
+    :raises ValueError: if neither or both of ``sim_yaml`` and ``conversation`` are given,
+        ``sim_yaml`` is invalid, or the arguments are inconsistent: both ``project_id`` and
+        ``backend``, ``project_id`` without ``dl_api_key``, ``gemini_api_key`` with a deployed
+        backend, ``conversation`` with a deployed backend, or no Gemini key for a local run
+        (unless ``fake``).
     :raises convokit.simulation.traust_sim.TraustSimError: if the container cannot be run or no
         conversation finished
     """

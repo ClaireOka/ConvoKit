@@ -12,9 +12,10 @@ daemon is available, then Podman, then (on Linux only, e.g. Google Colab) udocke
 
 Example::
 
-    from convokit.simulation import run_traust_sim, traust_to_corpus
+    from convokit.simulation import load_simulation_config, run_traust_sim, traust_to_corpus
 
-    runs = run_traust_sim("simulation.yaml", gemini_api_key="...")
+    config = load_simulation_config("simulation.yaml")
+    runs = run_traust_sim(config, gemini_api_key="...")
     corpus = traust_to_corpus(runs)
 """
 
@@ -240,9 +241,14 @@ def run_traust_sim(
     :param runtime: ``"docker"``, ``"podman"`` or ``"udocker"``; by default the first that works
     :param pull: whether to pull the image before running it, even if it is present locally
         (with Docker and Podman, a missing image is pulled either way)
-    :param out_dir: directory to keep traust-sim's run files in (``<out_dir>/<conversation
-        id>.json``, loadable with ``traustsim.Simulation.load``). By default they are written
-        to a temporary directory that is deleted afterwards.
+    :param out_dir: directory to also keep traust-sim's run files in, as
+        ``<out_dir>/<conversation id>.json`` (the conversation ID is ``<pairing id>-b<n>-r<i>``;
+        loadable with ``traustsim.Simulation.load`` or
+        :func:`convokit.simulation.traust_to_corpus.traust_to_corpus`). The container runs in a
+        temporary directory either way, and the files are copied here when it stops, also if it
+        was interrupted or timed out. A file from an earlier call with the same name is
+        replaced; other files in ``out_dir`` are left alone and are not part of the results.
+        By default the run files are not kept.
     :param wait_timeout: seconds after which the container is stopped; conversations that
         finished by then are kept. By default there is no limit beyond ``max_time``.
     :return: one dict per conversation, as saved by ``traustsim.Simulation.to_dict``
@@ -277,16 +283,14 @@ def run_traust_sim(
         "continuation": config.get("continuation"),
     }
 
-    temp_dir = None
-    if out_dir is None:
-        # Docker Desktop and Podman machines share the home directory with their VM, but not
-        # always the system temp directory, so create it under the home directory's cache.
-        cache = Path.home() / ".cache" / "convokit-traust-sim"
-        cache.mkdir(parents=True, exist_ok=True)
-        temp_dir = work = Path(tempfile.mkdtemp(dir=cache))
-    else:
-        work = Path(out_dir).resolve()
-        work.mkdir(parents=True, exist_ok=True)
+    # The container always runs in a fresh work directory, never in out_dir: it only ever sees
+    # this run's files (not whatever else is in out_dir), and runs left in out_dir by an earlier
+    # call can't end up in this call's results. Docker Desktop and Podman machines share the home
+    # directory with their VM, but not always the system temp directory, so create it under the
+    # home directory's cache.
+    cache = Path.home() / ".cache" / "convokit-traust-sim"
+    cache.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(dir=cache))
     try:
         (work / "convokit_runner.py").write_text(_RUNNER, encoding="utf-8")
         (work / "convokit_options.json").write_text(json.dumps(opts), encoding="utf-8")
@@ -297,8 +301,21 @@ def run_traust_sim(
             raise TraustSimError("traust-sim produced no conversations. Its output:\n" + output)
         return results
     finally:
-        if temp_dir is not None:
-            shutil.rmtree(temp_dir, ignore_errors=True)
+        # also when the run is interrupted or fails, so the conversations that finished are kept
+        if out_dir is not None:
+            _keep_runs(work / _OUT, Path(out_dir))
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _keep_runs(runs_dir: Path, out_dir: Path) -> None:
+    """Copy the run files of ``runs_dir`` into ``out_dir``, replacing files with the same name."""
+    files = sorted(runs_dir.glob("*.json")) if runs_dir.is_dir() else []
+    if not files:
+        return
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for f in files:
+        shutil.copy2(f, out_dir / f.name)
+    print(f"kept {len(files)} run file(s) in {out_dir.resolve()}")
 
 
 def _run_container(
@@ -338,7 +355,15 @@ def _run_container(
         cmd = base + ["run", "--rm", f"--volume={work}:{_WORKDIR}", "--entrypoint=python"]
         cmd += ["--env=PYTHONUNBUFFERED=1"]
         if gemini_api_key:
-            cmd += [f"--env=GEMINI_API_KEY={gemini_api_key}"]
+            # udocker can't pass a variable through by name, and --env=NAME=VALUE would put the
+            # key on the command line, where other users of the machine can see it (e.g. with
+            # ps). So pass it in a file only this user can read, in the private work directory,
+            # which is deleted after the run.
+            env_file = work / "convokit_secrets.env"
+            fd = os.open(env_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(f"GEMINI_API_KEY={gemini_api_key}")
+            cmd += [f"--env-file={env_file}"]
         cmd += [image, *script]
 
     proc = subprocess.Popen(

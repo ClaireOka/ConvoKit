@@ -1,8 +1,9 @@
 """Convert traust-sim runs into a ConvoKit Corpus.
 
-A run is the JSON that traust-sim saves for one simulated conversation (``Simulation.save``, or
-the ``runs/<file>/exp<N>-run<i>.json`` files that ``python -m traustsim.toolkit`` writes). The
-conversion works as follows:
+A run is the JSON that traust-sim saves for one simulated conversation: one of the dicts
+:func:`convokit.simulation.traust_sim.run_traust_sim` returns, one of the
+``<out_dir>/<conversation id>.json`` files it keeps when given ``out_dir``, or a file saved
+with ``traustsim.Simulation.save``. The conversion works as follows:
 
 - Each run becomes a Conversation.
 - Participant and public assistant (mediator) messages become Utterances; system messages are
@@ -14,10 +15,11 @@ conversion works as follows:
 
 Example::
 
-    import json
+    from pathlib import Path
     from convokit.simulation import traust_to_corpus
 
-    corpus = traust_to_corpus(["runs/simulation/exp1-run1.json", "runs/simulation/exp1-run2.json"])
+    # the run files kept by simulate(..., out_dir="sim_runs") or run_traust_sim(..., out_dir="sim_runs")
+    corpus = traust_to_corpus(sorted(Path("sim_runs").glob("*.json")))
 """
 
 from __future__ import annotations
@@ -271,7 +273,9 @@ def traust_to_corpus(
     """
     Convert one or more traust-sim runs into a ConvoKit Corpus, with one Conversation per run.
 
-    Speaker IDs are ``<conversation id>-<name>`` (``<conversation id>-mediator`` for the public
+    Conversation IDs are the runs' ``conversation_id`` (``<pairing id>-b<n>-r<i>`` for runs
+    from :func:`convokit.simulation.traust_sim.run_traust_sim`). Speaker IDs are
+    ``<conversation id>-<name>`` (``<conversation id>-mediator`` for the public
     assistant), since traust-sim reuses the same animal names across conversations;
     ``convo.alias`` maps them back to the names used in the chat.
 

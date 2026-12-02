@@ -422,6 +422,7 @@ def continue_conversation(
     :param runtime: ``"docker"``, ``"podman"`` or ``"udocker"``; by default the first that works
     :param max_concurrent: how many continuations run at the same time
     :param out_dir: directory to also keep traust-sim's raw run files in
+        (``<out_dir>/<conversation id>.json``, see :func:`convokit.simulation.traust_sim.run_traust_sim`)
     :param wait_timeout: seconds after which the container is stopped
     :return: a Corpus with one Conversation per run (``<conversation id>-cont<run>``): the
         original utterances (``meta["simulated"] == False``, original ID in

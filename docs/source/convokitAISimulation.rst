@@ -114,9 +114,15 @@ Quick start
     corpus = simulate(gemini_api_key="...", sim_yaml="simulation.yaml")
     corpus.print_summary_stats()
 
+``gemini_api_key`` can be left out if the ``GEMINI_API_KEY`` environment variable is set.
+
 To continue an existing conversation from any ConvoKit corpus instead, pass it as
-``conversation``. Each speaker becomes an agent, and ``num_utterances`` new messages are
-generated after the existing ones (see the
+``conversation``. Each speaker becomes an agent with the same name, except that a speaker whose
+``ai_meta["role"]`` is ``"mediator"``, ``"public assistant"``, ``"facilitator"`` or ``"moderator"``
+becomes the mediator. The conversation needs at least two other speakers. ``num_utterances`` new
+messages are generated after the existing ones, and the returned corpus has one conversation
+per run: the original utterances (``meta["simulated"] == False``) followed by the generated ones
+(``meta["simulated"] == True``). Continuing a conversation only runs locally (see the
 `continuation demo <https://github.com/CornellNLP/ConvoKit/blob/master/convokit/simulation/continuation_demo.ipynb>`_):
 
 .. code-block:: python
